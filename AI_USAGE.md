@@ -1,30 +1,25 @@
-# AI-Assisted Engineering Use Record
+# AI Prompt and Use Record
 
-> Candidate: complete this record truthfully before submission. This file is a starter record, not proof of independent verification.
+> Complete this record truthfully before submission. Replace the placeholders with the prompts and observations from your actual work/review. Do not claim to have run commands or accepted suggestions unless you personally did so.
 
-## Activity
-Used an AI assistant to help decompose the supplied course-waitlist requirements into a small service boundary, explicit state invariants, edge cases, and a focused test plan.
+## Engineering activity
 
-## Prompt used
-"Implement a bounded in-memory course enrollment and FIFO waitlist service. Support enrollment, dropping, prerequisite checks, duplicate protection, and promotion of the earliest eligible waitlisted learner. Define what happens when a waitlisted learner becomes ineligible. Include focused tests, a design specification, run instructions, and limitations."
+AI assistance was used to help decompose the bounded course waitlist requirement, propose a small service/API structure, and identify edge cases for focused tests. The implementation and design decisions must be independently reviewed by the candidate.
 
-## AI contribution and review
-- Suggested a minimal in-memory service because no starter project was provided in the supplied materials.
-- Suggested an explicit policy: retain ineligible waitlisted learners and scan forward for the earliest currently eligible learner.
-- Suggested a process-local lock and tests for capacity, duplicates, FIFO promotion, prerequisite failure, and repeated drops.
-- Candidate review status: **Review required**. Read the implementation, verify that the behavior matches your understanding, and record any edits or rejected suggestions below.
+## Prompt record
 
-## Verification evidence
-Run:
+| Prompt used | AI response/summary | Decision | Files/decisions affected | Verification |
+|---|---|---|---|---|
+| [Paste the exact prompt you used] | [Summarize the relevant suggestion] | [Accepted / edited / rejected, with reason] | [List files or decisions] | [Record the actual test/review performed and result] |
 
-```bash
-python -m unittest discover -s tests -v
-```
+## Review checklist
 
-Record the actual result and date after running locally:
-- Test result: TODO — run and record actual output.
-- Manual review performed: TODO.
-- Changes made after AI output: TODO.
-- Suggestions rejected or edited, with reasons: TODO.
+- [ ] I reviewed the service's capacity and duplicate-prevention logic.
+- [ ] I reviewed the FIFO promotion and ineligible-learner policy.
+- [ ] I ran `dotnet test CourseWaitlist.sln` and recorded the actual result.
+- [ ] I reviewed the API status codes and error messages.
+- [ ] I replaced the prompt table placeholders with an accurate record of my own AI use.
 
-Do not submit this record with TODOs. The assessment asks for candid evidence of AI contribution and independent verification.
+## Independent verification evidence
+
+[Add the actual command output, test result, manual API checks, and any changes you made after reviewing AI suggestions.]
