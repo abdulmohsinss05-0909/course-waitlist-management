@@ -1,31 +1,44 @@
 # Design Specification
 
-## Service boundary
-`CourseWaitlist` owns one offering's enrollment list, waitlist, capacity, eligibility set, and operations to enroll, drop, and promote. It is an in-memory service with no frontend or external integrations.
+## Scope and service boundary
 
-## Data model
-- `capacity`: non-negative integer.
-- `eligible`: set of learner IDs that currently satisfy the prerequisite rule.
-- `enrolled`: ordered list of enrolled learner IDs.
-- `waitlist`: ordered list of waitlisted learner IDs.
-- `Result`: structured outcome with success flag, code, message, and optional learner ID.
+The implementation covers one course offering: enroll, drop, and promote from a FIFO waitlist. `CourseWaitlistService` owns the state transitions. ASP.NET Core Minimal API endpoints are a thin transport layer and do not contain business rules.
+
+## Data model and API
+
+The service maintains:
+- A fixed capacity for the offering.
+- An ordered list of enrolled learner IDs.
+- An ordered list of waitlist entries.
+- A case-insensitive map of each known learner's current prerequisite status.
+
+Endpoints:
+- `POST /api/course/enroll` — learner ID and prerequisite status.
+- `DELETE /api/course/enroll/{learnerId}` — drop an enrolled learner.
+- `GET /api/course` — current capacity, enrolled learners, waitlist, and open seats.
+- `PUT /api/course/learners/{learnerId}/prerequisites` — update a known enrolled/waitlisted learner's eligibility, enabling the promotion rule to be exercised.
 
 ## Invariants
-1. Enrolled count never exceeds capacity.
-2. A learner appears at most once across enrolled and waitlisted collections.
-3. Only currently eligible learners can be newly enrolled or waitlisted.
-4. A promotion only selects a currently eligible learner.
-5. Promotion chooses the earliest eligible learner in queue order.
-6. A drop for a learner not enrolled does not mutate state.
 
-## Prerequisite and waitlist assumptions
-Prerequisites are checked before initial enrollment/waitlisting. If a learner already waiting becomes ineligible, they remain in the queue. When a seat opens, the service scans from the front, skips ineligible learners without removing them, and promotes the earliest currently eligible learner. This policy is deterministic and consistently applied.
+1. Enrolled count never exceeds capacity.
+2. A learner appears at most once across enrolled and waitlisted collections (case-insensitive IDs).
+3. Only learners whose prerequisite status is satisfied can initially enroll or enter the waitlist.
+4. A learner is promoted only if currently eligible.
+5. A successful drop removes exactly one enrolled learner and triggers at most one promotion.
+6. Invalid or repeated drops do not alter state.
+
+## Waitlist and prerequisite policy
+
+Eligible learners join the tail of the queue. The queue preserves arrival order. On a drop, the service scans from the front and promotes the earliest learner whose current prerequisite status is satisfied. A learner who has become ineligible remains in their original queue position and is skipped for that promotion; later eligible learners may be promoted. The ineligible learner can become eligible later and will retain their original queue position for a subsequent opening.
 
 ## Concurrency and persistence
-All state reads and mutations use a re-entrant lock, making operations atomic within a single process. The assessment starter was not supplied, so this fallback uses in-memory storage. The lock does not provide multi-process or durable transaction guarantees; a database-backed implementation would need a transaction/row lock or equivalent concurrency control.
 
-## API behavior
-- `enroll(id)`: returns `ENROLLED`, `WAITLISTED`, `ALREADY_ENROLLED`, `ALREADY_WAITLISTED`, `PREREQUISITE_FAILED`, or `INVALID_LEARNER`.
-- `drop(id)`: returns `DROPPED`, `DROPPED_AND_PROMOTED`, `NOT_ENROLLED`, or `INVALID_LEARNER`.
-- `set_eligibility(id, bool)`: updates current prerequisite status.
-- `enrolled`, `waitlist`, `available_seats`: read-only snapshots.
+A single private lock protects each state transition and status snapshot. This makes enrollment/drop/promotion atomic within this single process and prevents concurrent requests from exceeding capacity. The implementation intentionally uses in-memory collections because the assessment permits an in-memory fallback when no starter persistence model is supplied. State is not durable across restarts and this lock does not coordinate multiple application instances.
+
+## Assumptions and tradeoffs
+
+- One offering is represented by one singleton service instance.
+- Learner IDs are trimmed and compared case-insensitively.
+- Prerequisite evaluation is represented by a boolean supplied by the caller; an actual registration system would query an authoritative prerequisite service.
+- The API returns HTTP 200 for enrollment, 202 for waitlisting, 409 for duplicates, 422 for prerequisite rejection, and 400/404 for invalid or missing operations.
+- No frontend, database, authentication, payment, catalog, or deployment features are added because the assessment explicitly excludes them.
